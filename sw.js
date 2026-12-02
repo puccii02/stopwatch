@@ -1,6 +1,6 @@
 // 電波がなくても開けるように、アプリのファイルをiPhone内に保存しておく仕組み
 // アプリを更新したときは VERSION の数字を上げると、新しいファイルに入れ替わります
-const VERSION = 'tsw-v1';
+const VERSION = 'tsw-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

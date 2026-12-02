@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>作業時間ストップウォッチ</title>
+<!-- ホーム画面から開いたとき、Safariのバーを出さずに全画面で開くための設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="作業時間">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F6F1E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1A16" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#F6F1E8; --surface:#FBF8F2; --line:#E6DCC8; --line2:#EDE5D6; --text:#3A3328; --sub:#6A604F;
+  --accent:#55613A; --btn:#55613A; --btnText:#FBF8F2; --stop:#9A4A2C; --stopText:#FBF8F2;
+  --sel:#3A3328; --selText:#FBF8F2; --selSub:#E6DCC8; --sun:#A3502F; --sat:#4B6178;
+  --warnBg:#F3E1D3; --warnText:#7A3A20; --shadow:rgba(58,51,40,.16);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#1C1A16; --surface:#26231E; --line:#3A352C; --line2:#322E27; --text:#EDE6D8; --sub:#B3A992;
+    --accent:#B5C38A; --btn:#A7B57F; --btnText:#1C1A16; --stop:#E0906C; --stopText:#1C1A16;
+    --sel:#EDE6D8; --selText:#1C1A16; --selSub:#4A4338; --sun:#E59A7A; --sat:#9DB3CB;
+    --warnBg:#3D2A20; --warnText:#F2C3A8; --shadow:rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button,input,select{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.view.on{display:flex}
+.top{padding:16px 20px 0;display:flex;flex-direction:column;gap:14px}
+.panel{margin-top:18px;flex:1;background:var(--surface);border-radius:24px 24px 0 0;padding:18px 20px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -1px 0 var(--line)}
+.h1{font-size:20px;font-weight:700;letter-spacing:.04em;margin:0}
+.lab{font-size:13px;font-weight:700;color:var(--sub);margin:0}
+.small{font-size:12px;color:var(--sub)}
+.row{display:flex;align-items:center;gap:8px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.iconbtn{width:44px;height:44px;border:none;background:transparent;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--text)}
+.field{height:48px;width:100%;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 14px;font-size:16px}
+.pill{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.chip{height:36px;padding:0 6px 0 12px;border-radius:18px;background:var(--sel);color:var(--selText);display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.chip button{width:28px;height:28px;border:none;border-radius:14px;background:transparent;color:var(--selSub);display:flex;align-items:center;justify-content:center;padding:0}
+.dot{width:10px;height:10px;border-radius:5px;flex-shrink:0;display:inline-block}
+.dot.s{width:8px;height:8px;border-radius:4px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.sugg button{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;font-size:13px;display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.sugg button span.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu[hidden]{display:none}
+.menu{position:absolute;top:50px;left:0;z-index:20;width:240px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 28px var(--shadow);padding:6px;display:flex;flex-direction:column}
+.menu button{height:44px;border:none;background:transparent;border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:10px;font-size:15px;text-align:left}
+.menu button.on{background:var(--line2);font-weight:700}
+.menu hr{border:none;height:1px;background:var(--line2);margin:4px 8px}
+.clock{width:220px;height:220px;border-radius:110px;background:var(--surface);box-shadow:inset 0 0 0 6px var(--line2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0 auto}
+.clock .st{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--sub)}
+.clock .st.run{color:var(--stop)}
+.clock .time{font-size:40px;font-weight:500;letter-spacing:.02em}
+.clock .what{max-width:180px;text-align:center;font-size:14px;font-weight:500;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ctrls{display:flex;gap:14px;justify-content:center}
+.big{height:56px;border-radius:28px;font-size:16px;font-weight:700;border:none;min-width:132px;padding:0 20px}
+.big.primary{background:var(--btn);color:var(--btnText);min-width:278px}
+.big.stop{background:var(--stop);color:var(--stopText)}
+.big.ghost{background:transparent;border:1.5px solid var(--text);color:var(--text);font-weight:500}
+.warn{background:var(--warnBg);color:var(--warnText);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5}
+.warn .row button{height:40px;border-radius:20px;padding:0 14px;font-size:13px;font-weight:700;border:1px solid currentColor;background:transparent;color:inherit}
+.rec{display:flex;align-items:center;gap:12px;padding:10px 0;border:none;border-bottom:1px solid var(--line2);background:transparent;text-align:left;width:100%}
+.rec .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.rec .n{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .d{font-size:14px;font-weight:500;white-space:nowrap}
+.empty{padding:24px 0;text-align:center;font-size:14px;color:var(--sub)}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow div{font-size:11px;text-align:center;color:var(--sub)}
+.cell{height:50px;border:none;border-radius:12px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:transparent}
+.cell .dn{font-size:15px;font-weight:500}
+.cell .tt{font-size:10px;min-height:13px;color:var(--accent)}
+.cell.has{background:var(--line2)}
+.cell.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cell.sel{background:var(--sel)}
+.cell.sel .dn{color:var(--selText);font-weight:700}
+.cell.sel .tt{color:var(--selSub)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.seg{display:flex;background:var(--line2);border-radius:22px;padding:3px;gap:3px}
+.seg button{flex:1;height:38px;border:none;border-radius:19px;background:transparent;font-size:14px;font-weight:500}
+.seg button.on{background:var(--surface);box-shadow:0 1px 3px var(--shadow);font-weight:700}
+.donut{width:168px;height:168px;flex-shrink:0;border-radius:84px;display:flex;align-items:center;justify-content:center}
+.donut .in{width:104px;height:104px;border-radius:52px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.track{height:8px;border-radius:4px;background:var(--line2);overflow:hidden}
+.track div{height:8px;border-radius:4px}
+.set{display:flex;flex-direction:column;gap:10px}
+.setrow{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line2)}
+.setrow .grow{flex:1;min-width:0}
+.colorbtn{width:32px;height:32px;border-radius:16px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.del{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;font-size:13px;color:var(--sub)}
+.wide{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:15px;font-weight:500;width:100%}
+.switch{position:relative;width:52px;height:32px;flex-shrink:0}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.switch span{position:absolute;inset:0;border-radius:16px;background:var(--line);transition:background .2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked+span{background:var(--btn)}
+.switch input:checked+span::after{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+nav.tabs{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;height:60px;border:none;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--sub)}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.sheetbg.on{display:flex}
+.sheet{width:100%;max-width:520px;background:var(--surface);border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow-y:auto}
+.sheet label{font-size:12px;font-weight:700;color:var(--sub)}
+.sheet .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sheet .err{color:var(--stop);font-size:13px;min-height:18px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sel);color:var(--selText);padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ========== タイマー ========== -->
+  <section class="view on" id="v-timer" aria-label="タイマー">
+    <div class="top">
+      <div class="between">
+        <h1 class="h1" id="t-date"></h1>
+        <div class="small">今日の合計 <span class="num" id="t-today" style="font-size:15px;font-weight:600;color:var(--text)"></span></div>
+      </div>
+      <div id="t-warn"></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="t-main" class="lab" style="font-size:12px">メイン（やること）</label>
+        <input id="t-main" class="field" type="text" autocomplete="off" enterkeyhint="done" placeholder="例：週末イベントのチラシ作成">
+        <div class="sugg" id="t-sugg"></div>
+      </div>
+      <div style="position:relative" class="row" id="t-catwrap">
+        <button type="button" class="pill" id="t-catbtn" aria-expanded="false" aria-haspopup="true">＋ 追加
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <span id="t-catchip"></span>
+        <div class="menu" id="t-menu" hidden></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px;padding:18px 20px 0">
+      <div class="clock" role="timer" aria-live="off">
+        <div class="st" id="t-st">待機中</div>
+        <div class="time num" id="t-time">00:00:00</div>
+        <div class="what" id="t-what"></div>
+        <div class="row small" id="t-cat2"></div>
+      </div>
+      <div class="ctrls" id="t-ctrls"></div>
+    </div>
+    <div class="panel">
+      <h2 class="lab">今日の記録</h2>
+      <div id="t-log"></div>
+    </div>
+  </section>
+
+  <!-- ========== カレンダー ========== -->
+  <section class="view" id="v-cal" aria-label="カレンダー">
+    <div class="top">
+      <div class="between">
+        <button type="button" class="iconbtn" id="c-prev" aria-label="前の月"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <h1 class="h1" id="c-title"></h1>
+          <div class="small">月の合計 <span class="num" id="c-total" style="font-weight:600;color:var(--text)"></span></div>
+        </div>
+        <button type="button" class="iconbtn" id="c-next" aria-label="次の月"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+      <div class="dow"><div style="color:var(--sun)">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div style="color:var(--sat)">土</div></div>
+      <div class="grid" id="c-grid"></div>
+    </div>
+    <div class="panel">
+      <div class="between" style="align-items:baseline">
+        <h2 class="h1" style="font-size:17px" id="c-day"></h2>
+        <div class="small">合計 <span class="num" id="c-daytotal" style="font-size:15px;font-weight:600;color:var(--text)"></span></div>
+      </div>
+      <div class="bar" id="c-bar"></div>
+      <div id="c-list"></div>
+      <button type="button" class="wide" id="c-add">＋ この日に記録を追加</button>
+    </div>
+  </section>
+
+  <!-- ========== まとめ ========== -->
+  <section class="view" id="v-sum" aria-label="まとめ">
+    <div class="top">
+      <div class="seg" role="group" aria-label="期間">
+        <button type="button" id="s-month" class="on">月</button>
+        <button type="button" id="s-week">週</button>
+      </div>
+      <div class="between">
+        <button type="button" class="iconbtn" id="s-prev" aria-label="前へ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <h1 class="h1" id="s-title" style="font-size:18px"></h1>
+        <button type="button" class="iconbtn" id="s-next" aria-label="次へ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+      <div id="s-head"></div>
+    </div>
+    <div class="panel" id="s-body"></div>
+  </section>
+
+  <!-- ========== 設定 ========== -->
+  <section class="view" id="v-set" aria-label="設定">
+    <div class="top"><h1 class="h1">設定</h1></div>
+    <div class="panel" style="gap:22px">
+      <div class="set">
+        <h2 class="lab">分類</h2>
+        <div id="g-cats"></div>
+        <div class="row">
+          <label for="g-newcat" class="small" style="position:absolute;left:-9999px">新しい分類の名前</label>
+          <input id="g-newcat" class="field" type="text" placeholder="新しい分類の名前" enterkeyhint="done">
+          <button type="button" class="pill" id="g-addcat" style="flex-shrink:0">追加</button>
+        </div>
+        <div class="small">色の丸をタップすると色が変わります。</div>
+      </div>
+      <div class="set">
+        <h2 class="lab">計測</h2>
+        <div class="setrow">
+          <div class="grow"><div style="font-size:15px">計測中は画面を消さない</div><div class="small" id="g-wakenote">電池を多めに使います</div></div>
+          <label class="switch"><input type="checkbox" id="g-wake" aria-label="計測中は画面を消さない"><span></span></label>
+        </div>
+        <div class="setrow">
+          <label for="g-long" class="grow" style="font-size:15px">止め忘れの確認</label>
+          <select id="g-long" class="field" style="width:auto;height:40px">
+            <option value="1">1時間</option><option value="2">2時間</option><option value="3">3時間</option>
+            <option value="4">4時間</option><option value="6">6時間</option><option value="8">8時間</option>
+          </select>
+        </div>
+      </div>
+      <div class="set">
+        <h2 class="lab">データ</h2>
+        <button type="button" class="wide" id="g-csv">CSVで書き出す（Excel用）</button>
+        <button type="button" class="wide" id="g-backup">バックアップを書き出す</button>
+        <button type="button" class="wide" id="g-restore">バックアップから読み込む</button>
+        <input type="file" id="g-file" accept=".json,application/json" hidden>
+        <div class="small">データはこのiPhoneの中だけに保存されています。アプリを削除したり機種変更したりする前に、バックアップを書き出してください。</div>
+      </div>
+      <div class="small" style="text-align:center">作業時間ストップウォッチ v1</div>
+    </div>
+  </section>
+
+  <nav class="tabs" aria-label="画面の切り替え">
+    <button type="button" data-v="timer" class="on" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3"/></svg>タイマー</button>
+    <button type="button" data-v="cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>カレンダー</button>
+    <button type="button" data-v="sum"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>まとめ</button>
+    <button type="button" data-v="set"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+  </nav>
+</div>
+
+<!-- 記録の編集・追加 -->
+<div class="sheetbg" id="sheet" role="dialog" aria-modal="true" aria-labelledby="e-title">
+  <form class="sheet" id="e-form" novalidate>
+    <h2 class="h1" style="font-size:18px" id="e-title">記録を編集</h2>
+    <div style="display:flex;flex-direction:column;gap:6px"><label for="e-main">メイン（やること）</label><input id="e-main" class="field" type="text" list="e-mainlist" autocomplete="off"><datalist id="e-mainlist"></datalist></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><label for="e-cat">分類</label><select id="e-cat" class="field"></select></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><label for="e-date">日付</label><input id="e-date" class="field" type="date"></div>
+    <div class="two">
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="e-start">開始</label><input id="e-start" class="field" type="time"></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="e-end">終了</label><input id="e-end" class="field" type="time"></div>
+    </div>
+    <div class="err" id="e-err" role="alert"></div>
+    <button type="submit" class="big primary" style="min-width:0;width:100%">保存</button>
+    <div class="row">
+      <button type="button" class="wide" id="e-cancel" style="flex:1">キャンセル</button>
+      <button type="button" class="wide" id="e-delete" style="flex:1;color:var(--stop)">削除</button>
+    </div>
+  </form>
+</div>
+
+<!-- 止め忘れたときの終了時刻 -->
+<div class="sheetbg" id="sheet2" role="dialog" aria-modal="true" aria-labelledby="f-title">
+  <form class="sheet" id="f-form" novalidate>
+    <h2 class="h1" style="font-size:18px" id="f-title">終了時刻を指定して止める</h2>
+    <div class="small" id="f-info"></div>
+    <div class="two">
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="f-date">日付</label><input id="f-date" class="field" type="date"></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="f-time">終了時刻</label><input id="f-time" class="field" type="time"></div>
+    </div>
+    <div class="err" id="f-err" role="alert"></div>
+    <button type="submit" class="big stop" style="width:100%">この時刻で止める</button>
+    <button type="button" class="wide" id="f-cancel">キャンセル</button>
+  </form>
+</div>
+
+<!-- 新しい分類 -->
+<div class="sheetbg" id="sheet3" role="dialog" aria-modal="true" aria-labelledby="n-title">
+  <form class="sheet" id="n-form" novalidate>
+    <h2 class="h1" style="font-size:18px" id="n-title">新しい分類を登録</h2>
+    <label for="n-name">分類の名前</label>
+    <input id="n-name" class="field" type="text" placeholder="例：現場まわり" enterkeyhint="done">
+    <div class="err" id="n-err" role="alert"></div>
+    <button type="submit" class="big primary" style="min-width:0;width:100%">登録して選ぶ</button>
+    <button type="button" class="wide" id="n-cancel">キャンセル</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ---------- データ ---------- */
+const KEY = 'tsw-data-v1';
+const PALETTE = ['#6B7B4B', '#B5694A', '#C49A3A', '#5B7083', '#8A6A8E', '#4F8A7E', '#A0785A', '#7A7F3A', '#B0607A'];
+const NOCAT = '#B9AD97';
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+const DAY = 86400000;
+
+function defaults() {
+  return {
+    records: [],
+    cats: [
+      { name: '資料作成', color: PALETTE[0] },
+      { name: 'メール対応', color: PALETTE[1] },
+      { name: 'イベント準備', color: PALETTE[2] },
+      { name: '会議', color: PALETTE[3] }
+    ],
+    run: null,          // 計測中の情報 {main, cat, segStart, acc, warnedSeg}
+    draft: { main: '', cat: '' },
+    settings: { wake: false, longH: 3 }
+  };
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.records)) {
+      const base = defaults();
+      return Object.assign(base, d, { settings: Object.assign(base.settings, d.settings || {}), draft: Object.assign(base.draft, d.draft || {}) });
+    }
+  } catch (e) {}
+  return defaults();
+}
+let D = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(D)); }
+  catch (e) { toast('保存できませんでした（容量がいっぱいかもしれません）'); }
+}
+// 保存場所を「消されにくい」扱いにしてもらう
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------- 小道具 ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function ymd(t) { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function hmOf(t) { const d = new Date(t); return d.getHours() + ':' + pad(d.getMinutes()); }
+function hhmm(t) { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function parseYmd(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+function clockStr(ms) { const s = Math.floor(ms / 1000); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); }
+function hm(ms) { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ':' + pad(m % 60); }
+function jp(ms) { if (ms > 0 && ms < 60000) return '1分未満'; const m = Math.round(ms / 60000), h = Math.floor(m / 60), r = m % 60; return (h ? h + '時間' : '') + (r ? r + '分' : (h ? '' : '0分')); }
+function catColor(name) { const c = D.cats.find((x) => x.name === name); return c ? c.color : NOCAT; }
+function dateLabel(t) { const d = new Date(t); return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + DOW[d.getDay()] + '）'; }
+let toastTimer;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200); }
+
+// 期間内の記録（計測中の分も含める）
+function recordsIn(from, to, withLive) {
+  const list = D.records.filter((r) => r.start >= from && r.start < to);
+  if (withLive && D.run && D.run.segStart && D.run.segStart >= from && D.run.segStart < to) {
+    list.push({ id: 'live', main: D.run.main, cat: D.run.cat, start: D.run.segStart, end: Date.now(), live: true });
+  }
+  return list.sort((a, b) => a.start - b.start);
+}
+const dur = (r) => Math.max(0, r.end - r.start);
+const sum = (list) => list.reduce((a, r) => a + dur(r), 0);
+
+// よく使うメイン（最近使った順）
+function recentMains() {
+  const seen = new Map();
+  [...D.records].sort((a, b) => b.end - a.end).forEach((r) => { if (r.main && !seen.has(r.main)) seen.set(r.main, r.cat); });
+  return [...seen.entries()].map(([main, cat]) => ({ main, cat }));
+}
+
+/* ---------- 画面切り替え ---------- */
+let view = 'timer';
+document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+function show(v) {
+  view = v;
+  document.querySelectorAll('.view').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
+  document.querySelectorAll('nav.tabs button').forEach((b) => {
+    const on = b.dataset.v === v; b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('v-' + v).scrollTop = 0;
+  renderAll();
+}
+function renderAll() {
+  if (view === 'timer') renderTimer();
+  if (view === 'cal') renderCal();
+  if (view === 'sum') renderSum();
+  if (view === 'set') renderSet();
+}
+
+/* ---------- タイマー ---------- */
+const mainInput = $('t-main');
+function curMain() { return D.run ? D.run.main : D.draft.main; }
+function curCat() { return D.run ? D.run.cat : D.draft.cat; }
+function setMain(v) { if (D.run) D.run.main = v; else D.draft.main = v; save(); }
+function setCat(v) { if (D.run) D.run.cat = v; else D.draft.cat = v; save(); }
+function elapsed() { if (!D.run) return 0; return D.run.acc + (D.run.segStart ? Date.now() - D.run.segStart : 0); }
+
+mainInput.addEventListener('input', () => { setMain(mainInput.value); renderSugg(); tick(); });
+mainInput.addEventListener('focus', renderSugg);
+mainInput.addEventListener('blur', () => setTimeout(renderSugg, 150));
+mainInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') mainInput.blur(); });
+
+function renderSugg() {
+  const q = mainInput.value.trim();
+  const focused = document.activeElement === mainInput;
+  let list = recentMains().filter((x) => x.main !== q);
+  if (q) list = list.filter((x) => x.main.includes(q));
+  list = list.slice(0, 6);
+  const box = $('t-sugg');
+  if (!focused || !list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map((x, i) => '<button type="button" data-i="' + i + '"><span class="dot s" style="background:' + catColor(x.cat) + '"></span><span class="t">' + esc(x.main) + '</span></button>').join('');
+  box.querySelectorAll('button').forEach((b) => {
+    // blurより先に選べるように pointerdown で受ける
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const x = list[+b.dataset.i];
+      mainInput.value = x.main; setMain(x.main);
+      if (x.cat) setCat(x.cat);
+      mainInput.blur(); renderTimer();
+    });
+  });
+}
+
+// 分類のプルダウン
+const menu = $('t-menu'), catBtn = $('t-catbtn');
+catBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(menu.hidden); });
+document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) toggleMenu(false); });
+function toggleMenu(open) {
+  menu.hidden = !open; catBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) return;
+  const cur = curCat();
+  menu.innerHTML = D.cats.map((c, i) => '<button type="button" data-i="' + i + '" class="' + (c.name === cur ? 'on' : '') + '"><span class="dot" style="background:' + c.color + '"></span><span style="flex:1">' + esc(c.name) + '</span>' + (c.name === cur ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : '') + '</button>').join('')
+    + '<hr><button type="button" data-new="1" style="color:var(--sub)">＋ 新しい分類を登録</button>';
+  menu.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    toggleMenu(false);
+    if (b.dataset.new) { openNewCat(); return; }
+    setCat(D.cats[+b.dataset.i].name); renderTimer();
+  }));
+}
+function renderCatChip() {
+  const c = curCat();
+  $('t-catchip').innerHTML = c ? '<span class="chip"><span class="dot s" style="background:' + catColor(c) + '"></span>' + esc(c) + '<button type="button" id="t-catclear" aria-label="分類を外す"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>' : '';
+  const x = $('t-catclear'); if (x) x.addEventListener('click', () => { setCat(''); renderTimer(); });
+}
+
+function start() {
+  const main = mainInput.value.trim() || '（無題）';
+  D.run = { main, cat: D.draft.cat, segStart: Date.now(), acc: 0, warnedSeg: null };
+  D.draft = { main: '', cat: '' };
+  save(); wake(); renderTimer();
+}
+function pause() {
+  const r = D.run; if (!r || !r.segStart) return;
+  const now = Date.now();
+  pushRecord(r.main, r.cat, r.segStart, now);
+  r.acc += now - r.segStart; r.segStart = null;
+  save(); wake(); renderTimer();
+}
+function resume() { if (!D.run) return; D.run.segStart = Date.now(); save(); wake(); renderTimer(); }
+function stop(endAt) {
+  const r = D.run; if (!r) return;
+  if (r.segStart) pushRecord(r.main, r.cat, r.segStart, endAt || Date.now());
+  D.draft = { main: '', cat: '' };
+  D.run = null; save(); wake(); renderTimer();
+  toast('記録しました');
+}
+function pushRecord(main, cat, s, e) { if (e - s >= 1000) D.records.push({ id: uid(), main: main || '（無題）', cat: cat || '', start: s, end: e }); }
+
+function renderTimer() {
+  const now = Date.now();
+  $('t-date').textContent = dateLabel(now);
+  if (document.activeElement !== mainInput) mainInput.value = curMain();
+  renderCatChip();
+  const ctr = $('t-ctrls');
+  if (!D.run) ctr.innerHTML = '<button type="button" class="big primary" id="b-start">スタート</button>';
+  else if (D.run.segStart) ctr.innerHTML = '<button type="button" class="big ghost" id="b-pause">一時停止</button><button type="button" class="big stop" id="b-stop">ストップ</button>';
+  else ctr.innerHTML = '<button type="button" class="big ghost" id="b-resume">再開</button><button type="button" class="big stop" id="b-stop">ストップ</button>';
+  const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', () => f()); };
+  on('b-start', start); on('b-pause', pause); on('b-resume', resume); on('b-stop', () => stop());
+  renderWarn();
+  // 今日の記録
+  const t0 = dayStart(now);
+  const list = recordsIn(t0, t0 + DAY, false).reverse();
+  $('t-log').innerHTML = list.length ? list.map(recRow).join('') : '<div class="empty">まだ記録はありません</div>';
+  bindRecRows($('t-log'));
+  tick();
+}
+function tick() {
+  const r = D.run, ms = elapsed();
+  $('t-time').textContent = clockStr(ms);
+  const st = $('t-st');
+  st.textContent = !r ? '待機中' : (r.segStart ? '計測中' : '一時停止中');
+  st.classList.toggle('run', !!(r && r.segStart));
+  const main = curMain();
+  $('t-what').textContent = main || '（やることを入力）';
+  const c = curCat();
+  $('t-cat2').innerHTML = '<span class="dot s" style="background:' + (c ? catColor(c) : NOCAT) + '"></span>' + esc(c || '分類なし');
+  const t0 = dayStart(Date.now());
+  $('t-today').textContent = jp(sum(recordsIn(t0, t0 + DAY, true)));
+  document.title = r && r.segStart ? clockStr(ms) + ' 計測中' : '作業時間ストップウォッチ';
+}
+setInterval(() => { if (view === 'timer') tick(); }, 1000);
+
+// 止め忘れの確認
+function renderWarn() {
+  const r = D.run, box = $('t-warn');
+  const limit = D.settings.longH * 3600000;
+  if (!r || !r.segStart || r.warnedSeg === r.segStart || Date.now() - r.segStart < limit) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="warn"><div><b>' + D.settings.longH + '時間以上</b>計測が続いています（' + hmOf(r.segStart) + 'から）。止め忘れていませんか？</div>'
+    + '<div class="row" style="flex-wrap:wrap"><button type="button" id="w-fix">終了時刻を指定して止める</button><button type="button" id="w-keep">このまま続ける</button></div></div>';
+  $('w-keep').addEventListener('click', () => { r.warnedSeg = r.segStart; save(); renderWarn(); });
+  $('w-fix').addEventListener('click', openFix);
+}
+function openFix() {
+  const r = D.run; if (!r || !r.segStart) return;
+  $('f-info').textContent = '「' + r.main + '」 ' + dateLabel(r.segStart) + ' ' + hmOf(r.segStart) + ' に開始';
+  const guess = Math.min(Date.now(), r.segStart + 3600000);
+  $('f-date').value = ymd(guess); $('f-time').value = hhmm(guess); $('f-err').textContent = '';
+  openSheet('sheet2');
+}
+$('f-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const r = D.run; if (!r || !r.segStart) { closeSheet('sheet2'); return; }
+  const v = $('f-time').value, d = $('f-date').value;
+  if (!v || !d) { $('f-err').textContent = '日付と時刻を入れてください'; return; }
+  const p = v.split(':'); const end = parseYmd(d) + (+p[0]) * 3600000 + (+p[1]) * 60000;
+  if (end <= r.segStart) { $('f-err').textContent = '開始（' + hmOf(r.segStart) + '）より後の時刻にしてください'; return; }
+  if (end > Date.now()) { $('f-err').textContent = '今より後の時刻は指定できません'; return; }
+  closeSheet('sheet2'); stop(end);
+});
+$('f-cancel').addEventListener('click', () => closeSheet('sheet2'));
+
+// 計測中は画面を消さない
+let lock = null;
+async function wake() {
+  const want = D.settings.wake && D.run && D.run.segStart && document.visibilityState === 'visible';
+  try {
+    if (want && !lock && 'wakeLock' in navigator) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    else if (!want && lock) { await lock.release(); lock = null; }
+  } catch (e) { lock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { D = load(); renderAll(); } wake(); });
+
+/* ---------- 記録の行と編集 ---------- */
+function recRow(r) {
+  return '<button type="button" class="rec" data-id="' + r.id + '"' + (r.live ? ' disabled' : '') + '>'
+    + '<span class="m"><span class="n">' + esc(r.main) + '</span>'
+    + '<span class="row small" style="gap:6px"><span class="dot s" style="background:' + (r.cat ? catColor(r.cat) : NOCAT) + '"></span>' + esc(r.cat || '分類なし') + '<span class="num">・' + hmOf(r.start) + ' – ' + (r.live ? '計測中' : hmOf(r.end)) + '</span></span></span>'
+    + '<span class="d">' + jp(dur(r)) + '</span></button>';
+}
+function bindRecRows(box) { box.querySelectorAll('.rec[data-id]').forEach((b) => { if (b.dataset.id !== 'live') b.addEventListener('click', () => openEdit(b.dataset.id)); }); }
+
+let editing = null; // 記録のid、または新規なら {date}
+function fillCatSelect(sel, cur) {
+  const names = D.cats.map((c) => c.name);
+  if (cur && !names.includes(cur)) names.push(cur);
+  sel.innerHTML = '<option value="">分類なし</option>' + names.map((n) => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+}
+function openEdit(id, newDate) {
+  $('e-mainlist').innerHTML = recentMains().slice(0, 30).map((x) => '<option value="' + esc(x.main) + '">').join('');
+  $('e-err').textContent = '';
+  if (id) {
+    const r = D.records.find((x) => x.id === id); if (!r) return;
+    editing = id;
+    $('e-title').textContent = '記録を編集';
+    $('e-main').value = r.main; fillCatSelect($('e-cat'), r.cat);
+    $('e-date').value = ymd(r.start); $('e-start').value = hhmm(r.start); $('e-end').value = hhmm(r.end);
+    $('e-delete').hidden = false;
+  } else {
+    editing = null;
+    $('e-title').textContent = '記録を追加';
+    $('e-main').value = ''; fillCatSelect($('e-cat'), '');
+    $('e-date').value = newDate; $('e-start').value = '09:00'; $('e-end').value = '10:00';
+    $('e-delete').hidden = true;
+  }
+  openSheet('sheet');
+}
+$('e-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const main = $('e-main').value.trim(), cat = $('e-cat').value, d = $('e-date').value, s = $('e-start').value, en = $('e-end').value;
+  if (!main) { $('e-err').textContent = 'やることを入れてください'; return; }
+  if (!d || !s || !en) { $('e-err').textContent = '日付と時刻を入れてください'; return; }
+  const base = parseYmd(d), sp = s.split(':'), ep = en.split(':');
+  const st = base + (+sp[0]) * 3600000 + (+sp[1]) * 60000;
+  let et = base + (+ep[0]) * 3600000 + (+ep[1]) * 60000;
+  if (et <= st) et += DAY; // 日付をまたぐ場合
+  if (et - st > 20 * 3600000) { $('e-err').textContent = '開始と終了を確かめてください'; return; }
+  if (editing) { const r = D.records.find((x) => x.id === editing); Object.assign(r, { main, cat, start: st, end: et }); }
+  else D.records.push({ id: uid(), main, cat, start: st, end: et });
+  save(); closeSheet('sheet'); renderAll(); toast('保存しました');
+});
+$('e-delete').addEventListener('click', () => {
+  if (!editing) return;
+  if (!confirm('この記録を削除しますか？')) return;
+  D.records = D.records.filter((x) => x.id !== editing);
+  save(); closeSheet('sheet'); renderAll(); toast('削除しました');
+});
+$('e-cancel').addEventListener('click', () => closeSheet('sheet'));
+
+function openSheet(id) { $(id).classList.add('on'); }
+function closeSheet(id) { $(id).classList.remove('on'); }
+document.querySelectorAll('.sheetbg').forEach((bg) => bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('on'); }));
+
+// 新しい分類
+function openNewCat() { $('n-name').value = ''; $('n-err').textContent = ''; openSheet('sheet3'); setTimeout(() => $('n-name').focus(), 50); }
+function addCat(name) {
+  name = name.trim();
+  if (!name) return '名前を入れてください';
+  if (D.cats.some((c) => c.name === name)) return '同じ名前の分類があります';
+  D.cats.push({ name, color: PALETTE[D.cats.length % PALETTE.length] }); save(); return '';
+}
+$('n-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('n-name').value.trim(), err = addCat(name);
+  if (err) { $('n-err').textContent = err; return; }
+  setCat(name); closeSheet('sheet3'); renderTimer();
+});
+$('n-cancel').addEventListener('click', () => closeSheet('sheet3'));
+
+/* ---------- カレンダー ---------- */
+const todayD = new Date();
+let calY = todayD.getFullYear(), calM = todayD.getMonth(), selDay = dayStart(Date.now());
+$('c-prev').addEventListener('click', () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); });
+$('c-next').addEventListener('click', () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); });
+$('c-add').addEventListener('click', () => openEdit(null, ymd(selDay)));
+function renderCal() {
+  $('c-title').textContent = calY + '年' + (calM + 1) + '月';
+  const first = new Date(calY, calM, 1).getTime(), next = new Date(calY, calM + 1, 1).getTime();
+  const monthRecs = recordsIn(first, next, true);
+  $('c-total').textContent = jp(sum(monthRecs));
+  const lead = new Date(first).getDay(), days = new Date(calY, calM + 1, 0).getDate();
+  const today = dayStart(Date.now());
+  let html = '';
+  for (let i = 0; i < lead; i++) html += '<div></div>';
+  for (let d = 1; d <= days; d++) {
+    const t = new Date(calY, calM, d).getTime();
+    const tot = sum(monthRecs.filter((r) => r.start >= t && r.start < t + DAY));
+    const wd = new Date(t).getDay();
+    const cls = ['cell', tot ? 'has' : '', t === today ? 'today' : '', t === selDay ? 'sel' : ''].join(' ');
+    const col = t === selDay ? '' : (wd === 0 ? 'color:var(--sun)' : wd === 6 ? 'color:var(--sat)' : '');
+    html += '<button type="button" class="' + cls + '" data-t="' + t + '" aria-label="' + (calM + 1) + '月' + d + '日' + (tot ? ' 合計' + jp(tot) : ' 記録なし') + '"' + (t === selDay ? ' aria-pressed="true"' : '') + '>'
+      + '<span class="dn" style="' + col + '">' + d + '</span><span class="tt num">' + (tot ? hm(tot) : '') + '</span></button>';
+  }
+  $('c-grid').innerHTML = html;
+  $('c-grid').querySelectorAll('.cell').forEach((b) => b.addEventListener('click', () => { selDay = +b.dataset.t; renderCal(); }));
+  // 選んだ日
+  const list = recordsIn(selDay, selDay + DAY, true);
+  $('c-day').textContent = dateLabel(selDay);
+  $('c-daytotal').textContent = jp(sum(list));
+  const by = {}; list.forEach((r) => { by[r.cat] = (by[r.cat] || 0) + dur(r); });
+  $('c-bar').innerHTML = Object.keys(by).map((k) => '<div style="height:8px;flex:' + by[k] + ' 0 0;background:' + (k ? catColor(k) : NOCAT) + '"></div>').join('');
+  $('c-bar').style.display = list.length ? 'flex' : 'none';
+  $('c-list').innerHTML = list.length ? list.map(recRow).join('') : '<div class="empty">この日の記録はありません</div>';
+  bindRecRows($('c-list'));
+}
+
+/* ---------- まとめ ---------- */
+let sumMode = 'month', sumY = todayD.getFullYear(), sumM = todayD.getMonth();
+let weekStart = (() => { const t = dayStart(Date.now()); const wd = (new Date(t).getDay() + 6) % 7; return dayStart(t - wd * DAY + 3600000 * 3); })();
+$('s-month').addEventListener('click', () => { sumMode = 'month'; renderSum(); });
+$('s-week').addEventListener('click', () => { sumMode = 'week'; renderSum(); });
+$('s-prev').addEventListener('click', () => { if (sumMode === 'month') { sumM--; if (sumM < 0) { sumM = 11; sumY--; } } else weekStart = dayStart(weekStart - 7 * DAY + 3600000 * 3); renderSum(); });
+$('s-next').addEventListener('click', () => { if (sumMode === 'month') { sumM++; if (sumM > 11) { sumM = 0; sumY++; } } else weekStart = dayStart(weekStart + 7 * DAY + 3600000 * 3); renderSum(); });
+function renderSum() {
+  $('s-month').classList.toggle('on', sumMode === 'month'); $('s-week').classList.toggle('on', sumMode === 'week');
+  $('s-month').setAttribute('aria-pressed', sumMode === 'month'); $('s-week').setAttribute('aria-pressed', sumMode === 'week');
+  let from, to, title;
+  if (sumMode === 'month') { from = new Date(sumY, sumM, 1).getTime(); to = new Date(sumY, sumM + 1, 1).getTime(); title = sumY + '年' + (sumM + 1) + '月'; }
+  else { from = weekStart; to = dayStart(weekStart + 7 * DAY + 3600000 * 3); const e = new Date(to - DAY); title = (new Date(from).getMonth() + 1) + '/' + new Date(from).getDate() + '（月）〜 ' + (e.getMonth() + 1) + '/' + e.getDate() + '（日）'; }
+  $('s-title').textContent = title;
+  const list = recordsIn(from, to, true), total = sum(list);
+  if (!list.length) {
+    $('s-head').innerHTML = '';
+    $('s-body').innerHTML = '<div class="empty">この期間の記録はありません</div>';
+    return;
+  }
+  const byCat = {}, byMain = {}, mainCat = {}, daySet = new Set();
+  list.forEach((r) => { const m = dur(r); byCat[r.cat] = (byCat[r.cat] || 0) + m; byMain[r.main] = (byMain[r.main] || 0) + m; mainCat[r.main] = r.cat; daySet.add(dayStart(r.start)); });
+  const keys = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
+  const max = byCat[keys[0]] || 1;
+  let acc = 0; const stops = [], aria = [];
+  keys.forEach((k) => {
+    const p = byCat[k] / total, a0 = acc * 360, a1 = (acc + p) * 360, gap = keys.length > 1 ? Math.min(1.5, (a1 - a0) / 3) : 0;
+    stops.push((k ? catColor(k) : NOCAT) + ' ' + a0.toFixed(2) + 'deg ' + (a1 - gap).toFixed(2) + 'deg', 'var(--bg) ' + (a1 - gap).toFixed(2) + 'deg ' + a1.toFixed(2) + 'deg');
+    acc += p; aria.push((k || '分類なし') + ' ' + Math.round(p * 100) + '%');
+  });
+  const pct = (k) => Math.round(byCat[k] / total * 100) + '%';
+  $('s-head').innerHTML = '<div class="row" style="gap:20px;align-items:center">'
+    + '<div class="donut" role="img" aria-label="分類ごとの割合：' + esc(aria.join('、')) + '" style="background:conic-gradient(' + stops.join(',') + ')"><div class="in"><div class="small" style="font-size:11px">合計</div><div class="num" style="font-size:18px;font-weight:600">' + hm(total) + '</div><div class="small" style="font-size:11px">' + daySet.size + '日分</div></div></div>'
+    + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">' + keys.slice(0, 6).map((k) => '<div class="row"><span class="dot" style="background:' + (k ? catColor(k) : NOCAT) + '"></span><span style="flex:1;min-width:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(k || '分類なし') + '</span><span class="num" style="font-size:15px;font-weight:600">' + pct(k) + '</span></div>').join('') + '</div></div>';
+  const top = Object.keys(byMain).sort((a, b) => byMain[b] - byMain[a]).slice(0, 5);
+  $('s-body').innerHTML = '<h2 class="lab">分類ごとの時間</h2>'
+    + keys.map((k) => '<div style="display:flex;flex-direction:column;gap:5px"><div class="between" style="font-size:13px"><span style="font-weight:500">' + esc(k || '分類なし') + '</span><span class="small" style="font-size:13px">' + jp(byCat[k]) + '（' + pct(k) + '）</span></div><div class="track"><div style="width:' + (byCat[k] / max * 100).toFixed(1) + '%;background:' + (k ? catColor(k) : NOCAT) + '"></div></div></div>').join('')
+    + '<h2 class="lab" style="margin-top:10px">時間が長かったやること</h2><div>'
+    + top.map((m, i) => '<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line2)"><span class="num small" style="width:18px">' + (i + 1) + '</span><span class="dot s" style="background:' + (mainCat[m] ? catColor(mainCat[m]) : NOCAT) + '"></span><span style="flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m) + '</span><span style="font-size:13px;font-weight:500">' + jp(byMain[m]) + '</span></div>').join('') + '</div>';
+}
+
+/* ---------- 設定 ---------- */
+function renderSet() {
+  $('g-cats').innerHTML = D.cats.map((c, i) => '<div class="setrow"><button type="button" class="colorbtn" data-i="' + i + '" style="background:' + c.color + '" aria-label="' + esc(c.name) + 'の色を変える"></button><span class="grow" style="font-size:15px">' + esc(c.name) + '</span><button type="button" class="del" data-del="' + i + '">削除</button></div>').join('') || '<div class="empty">分類はありません</div>';
+  $('g-cats').querySelectorAll('.colorbtn').forEach((b) => b.addEventListener('click', () => {
+    const c = D.cats[+b.dataset.i]; c.color = PALETTE[(PALETTE.indexOf(c.color) + 1) % PALETTE.length]; save(); renderSet();
+  }));
+  $('g-cats').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    const c = D.cats[+b.dataset.del];
+    if (!confirm('分類「' + c.name + '」を削除しますか？\n（これまでの記録は残ります）')) return;
+    D.cats.splice(+b.dataset.del, 1); save(); renderSet();
+  }));
+  $('g-wake').checked = !!D.settings.wake;
+  $('g-wakenote').textContent = ('wakeLock' in navigator) ? '電池を多めに使います' : 'このiPhoneでは使えません（iOSを最新にすると使えることがあります）';
+  $('g-long').value = String(D.settings.longH);
+}
+$('g-addcat').addEventListener('click', () => { const err = addCat($('g-newcat').value); if (err) { toast(err); return; } $('g-newcat').value = ''; renderSet(); });
+$('g-newcat').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('g-addcat').click(); } });
+$('g-wake').addEventListener('change', (e) => { D.settings.wake = e.target.checked; save(); wake(); });
+$('g-long').addEventListener('change', (e) => { D.settings.longH = +e.target.value; save(); });
+
+async function giveFile(name, text, type) {
+  const blob = new Blob([text], { type });
+  const file = new File([blob], name, { type });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const stamp = () => { const d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); };
+$('g-csv').addEventListener('click', () => {
+  const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const rows = [['日付', '開始', '終了', '時間（分）', 'やること', '分類'].map(q).join(',')];
+  [...D.records].sort((a, b) => a.start - b.start).forEach((r) => rows.push([ymd(r.start), hhmm(r.start), hhmm(r.end), Math.round(dur(r) / 60000), r.main, r.cat || ''].map(q).join(',')));
+  giveFile('作業時間_' + stamp() + '.csv', '﻿' + rows.join('\r\n'), 'text/csv');
+});
+$('g-backup').addEventListener('click', () => giveFile('作業時間バックアップ_' + stamp() + '.json', JSON.stringify({ app: 'tsw', v: 1, data: D }), 'application/json'));
+$('g-restore').addEventListener('click', () => $('g-file').click());
+$('g-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()), d = j && j.data;
+    if (!d || !Array.isArray(d.records)) throw new Error('bad');
+    if (!confirm('バックアップの内容（記録 ' + d.records.length + '件）で、今のデータを置き換えますか？')) return;
+    localStorage.setItem(KEY, JSON.stringify(d)); D = load(); renderAll(); toast('読み込みました');
+  } catch (err) { toast('このファイルは読み込めませんでした'); }
+});
+
+/* ---------- 起動 ---------- */
+renderAll(); wake();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
